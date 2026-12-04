@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Earth System Trend Detective (D06) — Phân tích Xu hướng Nhiệt độ Toàn cầu (2000–2025)</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            space: {
+              950: '#060a12',
+              900: '#0b1120',
+              800: '#111827',
+              700: '#1e293b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* Custom scrollbar for dark GIS sidebar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Leaflet dark UI overrides */
+    .leaflet-container {
+      background-color: #060a12 !important;
+      font-family: 'Inter', sans-serif !important;
+      cursor: crosshair !important;
+    }
+    .leaflet-popup-content-wrapper {
+      background: rgba(15, 23, 42, 0.96) !important;
+      color: #f8fafc !important;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px !important;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.7) !important;
+    }
+    .leaflet-popup-tip {
+      background: rgba(15, 23, 42, 0.96) !important;
+    }
+    .leaflet-control-zoom a {
+      background-color: rgba(15, 23, 42, 0.92) !important;
+      color: #e2e8f0 !important;
+      border-color: rgba(148, 163, 184, 0.25) !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background-color: #1e293b !important;
+    }
+    .leaflet-control-attribution {
+      background: rgba(11, 17, 32, 0.8) !important;
+      color: #94a3b8 !important;
+      font-size: 10px !important;
+    }
+    .leaflet-control-attribution a {
+      color: #38bdf8 !important;
+    }
+
+    /* Glowing Pulsing Map Markers */
+    @keyframes pulseRingWarm {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      70% { transform: scale(2.4); opacity: 0; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    @keyframes pulseRingCool {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      70% { transform: scale(2.4); opacity: 0; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    @keyframes pulseRingGlobal {
+      0% { transform: scale(0.85); opacity: 0.95; }
+      70% { transform: scale(2.6); opacity: 0; }
+      100% { transform: scale(2.6); opacity: 0; }
+    }
+    .marker-wrapper {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .marker-ring-warm {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(249, 115, 22, 0.55);
+      animation: pulseRingWarm 2.4s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+    }
+    .marker-core-warm {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f97316;
+      border: 2.5px solid #fff7ed;
+      box-shadow: 0 0 14px #f97316, 0 0 28px rgba(249, 115, 22, 0.85);
+    }
+    .marker-ring-cool {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.55);
+      animation: pulseRingCool 2.4s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+    }
+    .marker-core-cool {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2.5px solid #f0f9ff;
+      box-shadow: 0 0 14px #38bdf8, 0 0 28px rgba(56, 189, 248, 0.85);
+    }
+    .marker-ring-global {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(168, 85, 247, 0.6);
+      animation: pulseRingGlobal 2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+    }
+    .marker-core-global {
+      position: relative;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #a855f7;
+      border: 2.5px solid #faf5ff;
+      box-shadow: 0 0 16px #a855f7, 0 0 30px rgba(168, 85, 247, 0.9);
+    }
+  </style>
+</head>
+<body class="bg-space-950 text-slate-100 font-sans antialiased overflow-hidden flex flex-col h-screen w-screen selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- TOP NAVIGATION BAR (NASA FIRMS / CESIUM STYLE) -->
+  <header class="h-14 shrink-0 bg-space-900/95 border-b border-slate-800/90 backdrop-blur-md px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <!-- Left: Brand Logo + Global Search Input -->
+    <div class="flex items-center gap-2.5 min-w-0 flex-1 max-w-2xl">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500/20 to-orange-500/20 border border-sky-400/30 flex items-center justify-center shrink-0 shadow-inner">
+        <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9" stroke-opacity="0.45" />
+          <path d="M3.6 9h16.8M3.6 15h16.8" stroke-opacity="0.45" />
+          <path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18" />
+          <circle cx="17" cy="7" r="2" fill="#f97316" stroke="none" />
+        </svg>
+      </div>
+
+      <div class="hidden xl:block shrink-0">
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-xs font-bold tracking-wider text-slate-100 uppercase">
+            EARTH SYSTEM TREND DETECTIVE <span class="text-sky-400">· D06</span>
+          </h1>
+        </div>
+        <p class="text-[10px] text-slate-400 font-mono">
+          NASA POWER (MERRA-2) · T2M (2000–2025)
+        </p>
+      </div>
+
+      <!-- Global Location Search Box (Nominatim OpenStreetMap API) -->
+      <div class="relative flex-1 max-w-sm ml-1">
+        <form onsubmit="handleGlobalSearch(event)" class="relative flex items-center">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            id="global-search-input"
+            type="text"
+            placeholder="Tìm thành phố, quốc gia toàn cầu (Tokyo, Paris, Bắc Cực...)"
+            class="w-full bg-space-950/90 border border-slate-700/80 focus:border-sky-400 rounded-xl pl-9 pr-14 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none transition-all"
+          />
+          <button
+            type="submit"
+            class="absolute right-1.5 px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 text-[11px] font-semibold transition"
+          >
+            Tìm
+          </button>
+        </form>
+        <!-- Search Autocomplete / Results Dropdown -->
+        <div id="search-results-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-space-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 text-xs"></div>
+      </div>
+    </div>
+
+    <!-- Center: Quick Vietnam Comparison Pills (Desktop) -->
+    <div class="hidden lg:flex items-center bg-space-950/80 p-1 rounded-xl border border-slate-800 gap-1 shrink-0">
+      <button id="nav-btn-hcm" onclick="selectMode('hcm', true)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 bg-orange-500/20 text-orange-300 border border-orange-500/40">
+        <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+        TP.HCM
+      </button>
+      <button id="nav-btn-hn" onclick="selectMode('hn', true)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+        <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+        Hà Nội
+      </button>
+      <button id="nav-btn-compare" onclick="selectMode('compare', true)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+        <svg class="w-3.5 h-3.5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 3v18h18" />
+          <path d="m19 9-5 5-4-4-3 3" />
+        </svg>
+        So sánh 2 miền
+      </button>
+    </div>
+
+    <!-- Right Controls: Basemap Switcher (100% Free, No API Key) + Methodology Modal + Sidebar Toggle -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Basemap Switcher -->
+      <div class="flex items-center bg-space-950 p-1 rounded-xl border border-slate-800 text-[11px]">
+        <button id="layer-sat-btn" onclick="switchBasemap('satellite')" class="px-2 py-1 rounded-lg font-medium bg-slate-800 text-sky-300 shadow-sm transition-all">
+          Vệ tinh
+        </button>
+        <button id="layer-topo-btn" onclick="switchBasemap('topo')" class="px-2 py-1 rounded-lg font-medium text-slate-400 hover:text-slate-200 transition-all hidden sm:inline-block">
+          Địa hình
+        </button>
+        <button id="layer-osm-btn" onclick="switchBasemap('osm')" class="px-2 py-1 rounded-lg font-medium text-slate-400 hover:text-slate-200 transition-all">
+          Đường phố
+        </button>
+      </div>
+
+      <!-- Methodology & Formula Modal Trigger -->
+      <button onclick="toggleModal(true)" class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition-all flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4M12 8h.01" />
+        </svg>
+        <span class="hidden md:inline">Phương pháp &amp; Công thức</span>
+      </button>
+
+      <!-- Sidebar Collapse/Expand Button -->
+      <button id="toggle-sidebar-btn" onclick="toggleSidebar()" title="Đóng/Mở bảng phân tích" class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M15 3v18" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE: INTERACTIVE MAP + RIGHT ANALYTICS SIDEBAR -->
+  <main class="relative flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- LEFT/CENTER INTERACTIVE MAP VIEWPORT -->
+    <div class="relative flex-1 h-1/2 lg:h-full w-full">
+      <div id="map" class="w-full h-full z-10"></div>
+
+      <!-- Top-Left Floating Status & Click-Anywhere Instruction Pill -->
+      <div class="absolute top-3 left-14 right-3 z-20 pointer-events-none flex flex-wrap items-center gap-2">
+        <div class="bg-space-900/92 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto">
+          <span class="relative flex h-2.5 w-2.5">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <span class="text-xs font-medium text-slate-200">Bấm vào bất kỳ vùng nào trên bản đồ để truy xuất vệ tinh NASA POWER (2000–2025)</span>
+        </div>
+
+        <!-- Global Loading Indicator Badge -->
+        <div id="global-loading-pill" class="hidden bg-purple-950/95 backdrop-blur-md border border-purple-500/50 px-3 py-1.5 rounded-xl shadow-lg items-center gap-2 text-xs text-purple-200">
+          <svg class="animate-spin h-3.5 w-3.5 text-purple-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span id="loading-text">Đang truy xuất dữ liệu vệ tinh NASA POWER MERRA-2...</span>
+        </div>
+      </div>
+
+      <!-- Toast Notification Banner (for network errors or ocean points) -->
+      <div id="map-toast" class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-30 bg-rose-950/95 border border-rose-500/60 text-rose-100 px-4 py-2 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2 max-w-md">
+        <svg class="w-4 h-4 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <span id="map-toast-msg">Không có dữ liệu tại tọa độ này.</span>
+      </div>
+
+      <!-- Bottom-Left Map Legend & NASA MERRA-2 Grid Overlay -->
+      <div class="hidden sm:block absolute bottom-5 left-3 z-20 max-w-xs bg-space-900/92 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 shadow-2xl text-xs">
+        <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-800">
+          <span class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">Chú giải Xu hướng Nhiệt độ (T2M)</span>
+          <span class="font-mono text-[10px] text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">α = 0.05</span>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-start gap-2.5 cursor-pointer hover:bg-slate-800/50 p-1 rounded-lg transition" onclick="selectMode('hcm', true)">
+            <span class="w-3 h-3 rounded-full bg-orange-500 shadow-[0_0_10px_#f97316] mt-0.5 shrink-0"></span>
+            <div>
+              <p class="font-semibold text-orange-300">Ấm lên có ý nghĩa thống kê (p &lt; 0.05)</p>
+              <p class="text-[11px] text-slate-400">Xu hướng tăng rõ rệt ở mức tin cậy 95%</p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-2.5 cursor-pointer hover:bg-slate-800/50 p-1 rounded-lg transition" onclick="selectMode('hn', true)">
+            <span class="w-3 h-3 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8] mt-0.5 shrink-0"></span>
+            <div>
+              <p class="font-semibold text-sky-300">Chưa đủ ý nghĩa thống kê (p ≥ 0.05)</p>
+              <p class="text-[11px] text-slate-400">Dao động liên năm lớn (ví dụ Hà Nội)</p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-2.5 p-1">
+            <span class="w-3 h-3 rounded-full bg-purple-500 shadow-[0_0_10px_#a855f7] mt-0.5 shrink-0"></span>
+            <div>
+              <p class="font-semibold text-purple-300">Điểm truy vấn toàn cầu trực tiếp</p>
+              <p class="text-[11px] text-slate-400">Dữ liệu NASA POWER thời gian thực</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-2 pt-2 border-t border-slate-800/90 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+          <span>Lưới MERRA-2: 0.5° × 0.625°</span>
+          <span>Chuỗi: 2000–2025</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT-HAND ANALYTICS SIDEBAR -->
+    <aside id="analytics-sidebar" class="w-full lg:w-[450px] xl:w-[470px] h-1/2 lg:h-full shrink-0 bg-space-900/98 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col z-20 transition-all duration-300 overflow-hidden">
+
+      <!-- Mode Selector Tabs + Global Presets Bar -->
+      <div class="p-3 bg-space-950/70 border-b border-slate-800 shrink-0 space-y-2">
+        <!-- Primary 3 Tabs -->
+        <div class="grid grid-cols-3 gap-1.5 bg-space-950 p-1 rounded-xl border border-slate-800/90">
+          <button id="tab-hcm" onclick="selectMode('hcm', true)" class="py-1.5 px-2 rounded-lg text-xs font-semibold transition-all bg-gradient-to-r from-orange-500/25 to-amber-500/20 text-orange-300 border border-orange-500/40 shadow-sm">
+            TP. Hồ Chí Minh
+          </button>
+          <button id="tab-hn" onclick="selectMode('hn', true)" class="py-1.5 px-2 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent">
+            Hà Nội
+          </button>
+          <button id="tab-compare" onclick="selectMode('compare', true)" class="py-1.5 px-2 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent">
+            Đối chiếu 2 miền
+          </button>
+        </div>
+
+        <!-- Global Climate Hotspots Presets Strip -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px]">
+          <span class="text-slate-500 font-mono shrink-0 text-[10px] uppercase">Toàn cầu:</span>
+          <button onclick="queryGlobalPoint(35.68, 139.76, 'Tokyo, Nhật Bản')" class="px-2 py-0.5 rounded-md bg-slate-800/90 hover:bg-purple-500/20 hover:text-purple-200 hover:border-purple-500/40 text-slate-300 border border-slate-700/80 shrink-0 transition">
+            🇯🇵 Tokyo
+          </button>
+          <button onclick="queryGlobalPoint(64.15, -21.94, 'Reykjavik, Iceland (Cận Bắc Cực)')" class="px-2 py-0.5 rounded-md bg-slate-800/90 hover:bg-purple-500/20 hover:text-purple-200 hover:border-purple-500/40 text-slate-300 border border-slate-700/80 shrink-0 transition">
+            🇮🇸 Bắc Cực
+          </button>
+          <button onclick="queryGlobalPoint(-3.12, -60.02, 'Manaus, Rừng Amazon (Brazil)')" class="px-2 py-0.5 rounded-md bg-slate-800/90 hover:bg-purple-500/20 hover:text-purple-200 hover:border-purple-500/40 text-slate-300 border border-slate-700/80 shrink-0 transition">
+            🇧🇷 Amazon
+          </button>
+          <button onclick="queryGlobalPoint(30.04, 31.24, 'Cairo, Ai Cập')" class="px-2 py-0.5 rounded-md bg-slate-800/90 hover:bg-purple-500/20 hover:text-purple-200 hover:border-purple-500/40 text-slate-300 border border-slate-700/80 shrink-0 transition">
+            🇪🇬 Cairo
+          </button>
+          <button onclick="queryGlobalPoint(40.71, -74.01, 'New York, Hoa Kỳ')" class="px-2 py-0.5 rounded-md bg-slate-800/90 hover:bg-purple-500/20 hover:text-purple-200 hover:border-purple-500/40 text-slate-300 border border-slate-700/80 shrink-0 transition">
+            🇺🇸 New York
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Analytics Content -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- Station Header & Statistical Significance Badge -->
+        <div class="bg-space-800/70 border border-slate-700/70 rounded-2xl p-3.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span id="station-region-tag" class="text-[10px] font-mono uppercase tracking-wider text-orange-400 font-semibold block truncate">
+                MIỀN NAM · KHÍ HẬU CẬN XÍCH ĐẠO
+              </span>
+              <h2 id="station-title" class="text-sm sm:text-base font-bold text-white mt-0.5 truncate">
+                TP. Hồ Chí Minh (10.86°N, 106.70°E)
+              </h2>
+            </div>
+            <span id="significance-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shrink-0">
+              Có ý nghĩa thống kê (p &lt; 0.05)
+            </span>
+          </div>
+          <p id="station-summary" class="text-xs text-slate-300 mt-2 leading-relaxed">
+            Nhiệt độ trung bình năm tăng đều qua 26 năm với tốc độ +0.294 °C/thập kỷ (p = 0.0250 &lt; 0.05), khẳng định xu hướng ấm lên rõ rệt.
+          </p>
+        </div>
+
+        <!-- 4 Key Metrics Cards Grid -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <!-- Card 1: 26-Yr Mean -->
+          <div class="bg-space-800/60 border border-slate-800 rounded-2xl p-3">
+            <p class="text-[11px] text-slate-400 font-medium">Nhiệt độ TB 26 năm</p>
+            <p id="metric-mean" class="text-xl font-bold font-mono text-white mt-1">27.45 °C</p>
+            <p id="metric-mean-sub" class="text-[11px] text-slate-400 font-mono mt-0.5">Sai số SE = ±0.0123</p>
+          </div>
+
+          <!-- Card 2: Linear Slope -->
+          <div class="bg-space-800/60 border border-slate-800 rounded-2xl p-3">
+            <p class="text-[11px] text-slate-400 font-medium">Độ dốc xu hướng (SLOPE)</p>
+            <p id="metric-slope" class="text-xl font-bold font-mono text-orange-400 mt-1">+0.0294 °C/năm</p>
+            <p id="metric-decade" class="text-[11px] text-orange-300/80 font-mono mt-0.5">+0.294 °C / thập kỷ</p>
+          </div>
+
+          <!-- Card 3: Min - Max Amplitude -->
+          <div class="bg-space-800/60 border border-slate-800 rounded-2xl p-3">
+            <p class="text-[11px] text-slate-400 font-medium">Biên độ Min – Max</p>
+            <p id="metric-range" class="text-lg font-bold font-mono text-slate-100 mt-1">1.82 °C</p>
+            <p id="metric-minmax-years" class="text-[11px] text-slate-400 mt-0.5">26.57° (2000) – 28.39° (2015)</p>
+          </div>
+
+          <!-- Card 4: Statistical Significance (p-value, t-stat & R²) -->
+          <div class="bg-space-800/60 border border-slate-800 rounded-2xl p-3">
+            <p class="text-[11px] text-slate-400 font-medium">Kiểm định OLS (p &amp; R²)</p>
+            <p id="metric-pvalue" class="text-lg font-bold font-mono text-emerald-400 mt-1">p = 0.0250</p>
+            <p id="metric-rsq" class="text-[11px] text-slate-400 font-mono mt-0.5">R² = 0.1923 · t = 2.39</p>
+          </div>
+        </div>
+
+        <!-- Interactive Time-Series Chart Container (2000–2025) -->
+        <div class="bg-space-800/60 border border-slate-800 rounded-2xl p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div>
+              <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wide">Chuỗi thời gian &amp; Hồi quy (2000–2025)</h3>
+              <p id="chart-equation" class="text-[11px] font-mono text-sky-400 mt-0.5">ŷ = 0.0294x - 31.78</p>
+            </div>
+
+            <!-- Chart Toggles -->
+            <div class="flex items-center gap-3 text-[11px]">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 select-none">
+                <input id="toggle-trendline" type="checkbox" checked onchange="renderChart()" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-0" />
+                <span>Trendline</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 select-none">
+                <input id="toggle-points" type="checkbox" checked onchange="renderChart()" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-0" />
+                <span>Điểm năm</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="relative h-56 w-full">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Historical Year Inspector Slider (2000–2025) -->
+        <div class="bg-gradient-to-br from-slate-800/80 to-slate-900/90 border border-slate-700/80 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+              Tra cứu chi tiết từng năm (2000–2025)
+            </span>
+            <span id="slider-year-badge" class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-mono text-xs font-bold border border-sky-500/30">
+              Năm 2025
+            </span>
+          </div>
+
+          <input id="year-slider" type="range" min="2000" max="2025" value="2025" oninput="handleSliderChange(this.value)" class="w-full my-2 accent-sky-400 cursor-pointer" />
+
+          <div class="flex justify-between text-[10px] font-mono text-slate-500 mb-2">
+            <span>2000</span>
+            <span>2008</span>
+            <span>2015</span>
+            <span>2020</span>
+            <span>2025</span>
+          </div>
+
+          <div id="slider-readout" class="bg-space-950/80 border border-slate-800 rounded-xl p-2.5 text-xs space-y-1">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Collapsible 26-Year Dataset Table & CSV Export -->
+        <div class="bg-space-800/60 border border-slate-800 rounded-2xl overflow-hidden">
+          <div class="p-3 flex items-center justify-between border-b border-slate-800">
+            <button onclick="toggleDataTable()" class="flex items-center gap-2 text-xs font-bold text-slate-200 hover:text-sky-300 transition">
+              <svg id="table-chevron" class="w-4 h-4 text-slate-400 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+              <span id="table-header-title">Bảng số liệu 26 năm (2000–2025)</span>
+            </button>
+
+            <button onclick="exportCurrentCSV()" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Tải CSV
+            </button>
+          </div>
+
+          <div id="data-table-wrapper" class="max-h-60 overflow-y-auto">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead id="dataset-thead" class="bg-space-950 sticky top-0 text-[11px] text-slate-400 uppercase">
+                <!-- Populated dynamically -->
+              </thead>
+              <tbody id="dataset-tbody" class="divide-y divide-slate-800/60 text-slate-200">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- METHODOLOGY & OLS FORMULAS MODAL -->
+  <div id="info-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-space-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold text-xs">
+            D06
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Công thức Toán học, Nguồn Dữ liệu &amp; Giới hạn</h3>
+            <p class="text-[11px] text-slate-400">NASA Space Apps Challenge — Be An Earth System Trend Detective!</p>
+          </div>
+        </div>
+        <button onclick="toggleModal(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs text-slate-300 leading-relaxed">
+        <section class="bg-space-950/70 border border-slate-800 rounded-xl p-3.5">
+          <h4 class="text-sky-400 font-bold uppercase tracking-wider text-[11px] mb-1.5">1. Nguồn dữ liệu vệ tinh &amp; tái phân tích NASA POWER</h4>
+          <p>
+            Nhiệt độ không khí ở độ cao 2 mét (<code class="text-amber-300 font-mono">T2M</code>, đơn vị <code class="text-amber-300 font-mono">°C</code>) được trích xuất từ hệ thống <strong>NASA Langley Research Center (LaRC) POWER Project</strong> (bộ dữ liệu tái phân tích khí tượng toàn cầu <strong>MERRA-2</strong>, độ phân giải lưới <code class="font-mono">0.5° × 0.625°</code>). Chuỗi số liệu gồm 26 giá trị trung bình năm (<code class="font-mono">ANN</code>) từ <strong>2000 đến 2025</strong>. Khi bạn bấm vào bất kỳ vùng nào trên bản đồ thế giới, ứng dụng gọi trực tiếp API chính thức của NASA POWER để tính toán xu hướng ngay lập tức.
+          </p>
+        </section>
+
+        <section class="bg-space-950/70 border border-slate-800 rounded-xl p-3.5">
+          <h4 class="text-emerald-400 font-bold uppercase tracking-wider text-[11px] mb-1.5">2. Công thức Hồi quy Tuyến tính (OLS) &amp; Kiểm định Ý nghĩa</h4>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 font-mono text-[11px] text-slate-200 space-y-1 mb-2">
+            <p>• Phương trình xu hướng: <span class="text-sky-300">ŷ = a·x + b</span></p>
+            <p>• Độ dốc (SLOPE): <span class="text-orange-300">a = Σ[(xᵢ - x̄)(yᵢ - ȳ)] / Σ[(xᵢ - x̄)²]</span> (°C/năm)</p>
+            <p>• Sai số chuẩn độ dốc: <span class="text-purple-300">SE(a) = √[ (1/(n-2))·Σ(yᵢ - ŷᵢ)² / Σ(xᵢ - x̄)² ]</span></p>
+            <p>• Thống kê kiểm định t: <span class="text-emerald-300">t = a / SE(a)</span> (với bậc tự do df = n - 2 = 24)</p>
+          </div>
+          <p class="text-slate-400">
+            Sử dụng phân phối Student-t 2 đuôi ở ngưỡng <code class="font-mono text-emerald-300">α = 0.05</code> (độ tin cậy 95%, giá trị tới hạn <code class="font-mono">|t| &gt; 2.064</code>). Nếu <code class="font-mono">p &lt; 0.05</code>, xu hướng biến đổi nhiệt độ được kết luận là có ý nghĩa thống kê.
+          </p>
+        </section>
+
+        <section class="bg-space-950/70 border border-slate-800 rounded-xl p-3.5">
+          <h4 class="text-amber-400 font-bold uppercase tracking-wider text-[11px] mb-1.5">3. Giới hạn khoa học của phương pháp</h4>
+          <ul class="list-disc list-inside space-y-1 text-slate-400">
+            <li><strong>Biến động tự nhiên (ENSO):</strong> Chuỗi nhiệt độ chịu tác động của các chu kỳ El Niño / La Niña (ví dụ đỉnh nóng 2015, 2024 và năm lạnh 2011), làm tăng phương sai phần dư ở vùng vĩ độ cao hoặc gió mùa.</li>
+            <li><strong>Trung bình năm (ANN):</strong> Chưa tách riêng biến thiên cực đoan giữa mùa nóng và mùa lạnh.</li>
+            <li><strong>Độ phân giải ô lưới MERRA-2:</strong> Mỗi ô lưới rộng ~55×65 km nên phản ánh xu hướng khí hậu vùng thay vì vi khí hậu từng trạm quan trắc nội đô.</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="px-5 py-3 bg-space-950 border-t border-slate-800 flex justify-end">
+        <button onclick="toggleModal(false)" class="px-4 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION LOGIC & GLOBAL NASA POWER ENGINE -->
+  <script>
+    // =========================================================================
+    // 1. VERIFIED NASA POWER (MERRA-2) DATASET FOR VIETNAM STATIONS (2000–2025)
+    // =========================================================================
+    const YEARS = [
+      2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009,
+      2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019,
+      2020, 2021, 2022, 2023, 2024, 2025
+    ];
+
+    const STATIONS = {
+      hn: {
+        id: 'hn',
+        name: 'Hà Nội',
+        fullName: 'Hà Nội (21.02°N, 105.82°E)',
+        regionTag: 'MIỀN BẮC · NHIỆT ĐỚI GIÓ MÙA CÓ MÙA ĐÔNG LẠNH',
+        lat: 21.02,
+        lng: 105.82,
+        color: '#38bdf8',
+        values: [
+          23.05, 23.21, 23.27, 23.67, 23.08, 23.16, 23.51, 23.38, 22.63, 23.57,
+          23.60, 22.07, 23.11, 23.09, 23.12, 23.69, 23.52, 23.43, 23.32, 24.06,
+          23.53, 23.38, 22.95, 23.90, 24.13, 23.21
+        ]
+      },
+      hcm: {
+        id: 'hcm',
+        name: 'TP. Hồ Chí Minh',
+        fullName: 'TP. Hồ Chí Minh (10.86°N, 106.70°E)',
+        regionTag: 'MIỀN NAM · KHÍ HẬU CẬN XÍCH ĐẠO GIÓ MÙA',
+        lat: 10.86,
+        lng: 106.70,
+        color: '#f97316',
+        values: [
+          26.57, 26.84, 27.57, 27.38, 27.45, 27.51, 27.20, 27.25, 26.87, 26.86,
+          27.87, 26.69, 26.94, 27.65, 28.00, 28.39, 28.27, 27.56, 27.68, 27.69,
+          28.03, 26.91, 27.02, 27.72, 28.28, 27.51
+        ]
+      }
+    };
+
+    // Stores dynamic global location queried by user click or search
+    let customStation = null;
+
+    // =========================================================================
+    // 2. STATISTICAL ENGINE (OLS REGRESSION & TWO-TAILED STUDENT T-TEST)
+    // =========================================================================
+    function logGamma(z) {
+      const c = [
+        76.18009172947146, -86.50532032941677, 24.01409824083091,
+        -1.231739572450155, 0.001208650973866179, -0.000005395239384953
+      ];
+      let x = z;
+      let y = z;
+      let tmp = x + 5.5;
+      tmp -= (x + 0.5) * Math.log(tmp);
+      let ser = 1.000000000190015;
+      for (let j = 0; j < 6; j++) {
+        ser += c[j] / ++y;
+      }
+      return -tmp + Math.log(2.5066282746310005 * ser / x);
+    }
+
+    function betacf(a, b, x) {
+      const MAXIT = 100;
+      const EPS = 3.0e-7;
+      const FPMIN = 1.0e-30;
+      let qab = a + b;
+      let qap = a + 1.0;
+      let qam = a - 1.0;
+      let c = 1.0;
+      let d = 1.0 - qab * x / qap;
+      if (Math.abs(d) < FPMIN) d = FPMIN;
+      d = 1.0 / d;
+      let h = d;
+      for (let m = 1; m <= MAXIT; m++) {
+        let m2 = 2 * m;
+        let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+        d = 1.0 + aa * d;
+        if (Math.abs(d) < FPMIN) d = FPMIN;
+        c = 1.0 + aa / c;
+        if (Math.abs(c) < FPMIN) c = FPMIN;
+        d = 1.0 / d;
+        h *= d * c;
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+        d = 1.0 + aa * d;
+        if (Math.abs(d) < FPMIN) d = FPMIN;
+        c = 1.0 + aa / c;
+        if (Math.abs(c) < FPMIN) c = FPMIN;
+        d = 1.0 / d;
+        let del = d * c;
+        h *= del;
+        if (Math.abs(del - 1.0) < EPS) break;
+      }
+      return h;
+    }
+
+    function betai(a, b, x) {
+      if (x < 0.0 || x > 1.0) return 0;
+      const bt = (x === 0.0 || x === 1.0)
+        ? 0.0
+        : Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1.0 - x));
+      if (x < (a + 1.0) / (a + b + 2.0)) {
+        return bt * betacf(a, b, x) / a;
+      } else {
+        return 1.0 - bt * betacf(b, a, 1.0 - x) / b;
+      }
+    }
+
+    function studentTPValue(tStat, df) {
+      if (!isFinite(tStat) || df <= 0) return 1.0;
+      const x = df / (df + tStat * tStat);
+      return betai(0.5 * df, 0.5, x);
+    }
+
+    function computeStats(years, values) {
+      const n = years.length;
+      const meanX = years.reduce((a, b) => a + b, 0) / n;
+      const meanY = values.reduce((a, b) => a + b, 0) / n;
+
+      let minVal = Infinity, maxVal = -Infinity;
+      let minYear = years[0], maxYear = years[0];
+      let sxx = 0, syy = 0, sxy = 0;
+
+      for (let i = 0; i < n; i++) {
+        const x = years[i];
+        const y = values[i];
+        if (y < minVal) { minVal = y; minYear = x; }
+        if (y > maxVal) { maxVal = y; maxYear = x; }
+        sxx += (x - meanX) ** 2;
+        syy += (y - meanY) ** 2;
+        sxy += (x - meanX) * (y - meanY);
+      }
+
+      const slope = sxy / sxx;
+      const intercept = meanY - slope * meanX;
+      const trendline = years.map(x => Number((slope * x + intercept).toFixed(4)));
+
+      let sse = 0;
+      for (let i = 0; i < n; i++) {
+        const yHat = slope * years[i] + intercept;
+        sse += (values[i] - yHat) ** 2;
+      }
+
+      const rSquared = syy > 0 ? Math.max(0, 1 - (sse / syy)) : 0;
+      const df = n - 2;
+      const mse = sse / df;
+      const stdErrorSlope = Math.sqrt(mse / sxx);
+      const tStat = stdErrorSlope > 0 ? slope / stdErrorSlope : 0;
+      const pValue = studentTPValue(Math.abs(tStat), df);
+
+      return {
+        n,
+        mean: meanY,
+        minVal,
+        minYear,
+        maxVal,
+        maxYear,
+        amplitude: maxVal - minVal,
+        slope,
+        decadeSlope: slope * 10,
+        intercept,
+        rSquared,
+        stdErrorSlope,
+        tStat,
+        pValue,
+        isSignificant: pValue < 0.05,
+        trendline
+      };
+    }
+
+    // Pre-calculate stats for Vietnam stations
+    STATIONS.hn.stats = computeStats(YEARS, STATIONS.hn.values);
+    STATIONS.hcm.stats = computeStats(YEARS, STATIONS.hcm.values);
+
+    // =========================================================================
+    // 3. INTERACTIVE LEAFLET MAP (100% FREE BASEMAPS — ZERO API KEYS)
+    // =========================================================================
+    let map, satelliteGroup, topoLayer, osmLayer;
+    let markers = {};
+    let globalMarker = null;
+    let globalCircle = null;
+    let currentMode = 'hcm';
+    let trendChart = null;
+    let sidebarOpen = true;
+    let tableOpen = true;
+
+    function initMap() {
+      map = L.map('map', {
+        center: [16.0, 106.2],
+        zoom: 5,
+        zoomControl: true
+      });
+
+      // 1. Esri World Imagery + Esri Boundaries & Places Reference Overlay (100% Free, No API Key)
+      const esriSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri | NASA POWER MERRA-2',
+        maxZoom: 18
+      });
+      const esriLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        opacity: 0.85
+      });
+      satelliteGroup = L.layerGroup([esriSatellite, esriLabels]);
+
+      // 2. OpenTopoMap (100% Free Terrain / Elevation Layer)
+      topoLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        attribution: 'Map data: &copy; OpenStreetMap, SRTM | Style: &copy; OpenTopoMap | NASA POWER',
+        maxZoom: 17
+      });
+
+      // 3. OpenStreetMap Standard (100% Free Street & Country Layer)
+      osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors | NASA POWER MERRA-2',
+        maxZoom: 18
+      });
+
+      // Set Esri Satellite + Labels as default
+      satelliteGroup.addTo(map);
+
+      // Add Vietnam Preset Markers (Hanoi & HCMC)
+      Object.values(STATIONS).forEach(st => {
+        const isWarm = st.id === 'hcm';
+        const iconHtml = `
+          <div class="marker-wrapper">
+            <div class="${isWarm ? 'marker-ring-warm' : 'marker-ring-cool'}"></div>
+            <div class="${isWarm ? 'marker-core-warm' : 'marker-core-cool'}"></div>
+          </div>
+        `;
+
+        const customIcon = L.divIcon({
+          html: iconHtml,
+          className: '',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          popupAnchor: [0, -14]
+        });
+
+        L.circle([st.lat, st.lng], {
+          radius: 42000,
+          color: st.color,
+          weight: 1.5,
+          opacity: 0.65,
+          fillColor: st.color,
+          fillOpacity: 0.12
+        }).addTo(map);
+
+        const sigText = st.stats.isSignificant
+          ? `<span class="text-emerald-400 font-semibold">Có ý nghĩa TK (p = ${st.stats.pValue.toFixed(3)})</span>`
+          : `<span class="text-sky-300 font-semibold">Chưa đủ ý nghĩa TK (p = ${st.stats.pValue.toFixed(3)})</span>`;
+
+        const popupHtml = `
+          <div class="p-1 min-w-[215px]">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-700 pb-1.5 mb-2">
+              <strong class="text-sm font-bold text-white">${st.name}</strong>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${st.lat}°N, ${st.lng}°E</span>
+            </div>
+            <div class="space-y-1 text-xs">
+              <div class="flex justify-between">
+                <span class="text-slate-400">TB 26 năm:</span>
+                <span class="font-mono font-bold text-white">${st.stats.mean.toFixed(2)} °C</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">SLOPE:</span>
+                <span class="font-mono font-bold" style="color:${st.color}">+${st.stats.slope.toFixed(4)} °C/năm</span>
+              </div>
+              <div class="pt-1 border-t border-slate-800 text-[11px]">
+                ${sigText}
+              </div>
+            </div>
+          </div>
+        `;
+
+        const marker = L.marker([st.lat, st.lng], { icon: customIcon })
+          .addTo(map)
+          .bindPopup(popupHtml);
+
+        marker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          selectMode(st.id, false);
+        });
+
+        markers[st.id] = marker;
+      });
+
+      // Allow clicking ANYWHERE on the world map to query NASA POWER API
+      map.on('click', (e) => {
+        const lat = Number(e.latlng.lat.toFixed(2));
+        // Normalize longitude into [-180, 180]
+        let rawLng = e.latlng.lng;
+        while (rawLng > 180) rawLng -= 360;
+        while (rawLng < -180) rawLng += 360;
+        const lng = Number(rawLng.toFixed(2));
+
+        queryGlobalPoint(lat, lng, null);
+      });
+    }
+
+    function switchBasemap(type) {
+      const satBtn = document.getElementById('layer-sat-btn');
+      const topoBtn = document.getElementById('layer-topo-btn');
+      const osmBtn = document.getElementById('layer-osm-btn');
+
+      const inactiveClass = 'px-2 py-1 rounded-lg font-medium text-slate-400 hover:text-slate-200 transition-all';
+      const activeClass = 'px-2 py-1 rounded-lg font-medium bg-slate-800 text-sky-300 shadow-sm transition-all';
+
+      if (map.hasLayer(satelliteGroup)) map.removeLayer(satelliteGroup);
+      if (map.hasLayer(topoLayer)) map.removeLayer(topoLayer);
+      if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
+
+      satBtn.className = inactiveClass;
+      topoBtn.className = `${inactiveClass} hidden sm:inline-block`;
+      osmBtn.className = inactiveClass;
+
+      if (type === 'satellite') {
+        satelliteGroup.addTo(map);
+        satBtn.className = activeClass;
+      } else if (type === 'topo') {
+        topoLayer.addTo(map);
+        topoBtn.className = `${activeClass} hidden sm:inline-block`;
+      } else {
+        osmLayer.addTo(map);
+        osmBtn.className = activeClass;
+      }
+    }
+
+    // =========================================================================
+    // 4. GLOBAL SEARCH (NOMINATIM) & LIVE NASA POWER API QUERY (2000–2025)
+    // =========================================================================
+    async function handleGlobalSearch(event) {
+      event.preventDefault();
+      const input = document.getElementById('global-search-input');
+      const query = input.value.trim();
+      const dropdown = document.getElementById('search-results-dropdown');
+
+      if (!query) return;
+
+      dropdown.classList.remove('hidden');
+      dropdown.innerHTML = `<div class="p-3 text-slate-400 flex items-center gap-2">Đang tìm tọa độ cho "${query}"...</div>`;
+
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=vi&q=${encodeURIComponent(query)}`);
+        const results = await res.json();
+
+        if (!results || results.length === 0) {
+          dropdown.innerHTML = `<div class="p-3 text-rose-300">Không tìm thấy địa danh "${query}". Hãy thử tên tiếng Anh hoặc bấm trực tiếp lên bản đồ.</div>`;
+          return;
+        }
+
+        dropdown.innerHTML = results.map((item, idx) => {
+          const lat = Number(parseFloat(item.lat).toFixed(2));
+          const lon = Number(parseFloat(item.lon).toFixed(2));
+          const safeName = item.display_name.split(',').slice(0, 2).join(',').replace(/'/g, "\\'");
+          return `
+            <button
+              type="button"
+              onclick="selectSearchResult(${lat}, ${lon}, '${safeName}')"
+              class="w-full text-left px-3 py-2.5 hover:bg-slate-800 border-b border-slate-800/80 last:border-none transition flex items-center justify-between gap-2"
+            >
+              <span class="text-slate-200 truncate">${item.display_name}</span>
+              <span class="font-mono text-[10px] text-sky-400 shrink-0">${lat}°, ${lon}°</span>
+            </button>
+          `;
+        }).join('');
+      } catch (err) {
+        dropdown.innerHTML = `<div class="p-3 text-rose-300">Lỗi kết nối dịch vụ tìm kiếm địa danh. Bạn có thể bấm thẳng vào bản đồ.</div>`;
+      }
+    }
+
+    function selectSearchResult(lat, lon, label) {
+      document.getElementById('search-results-dropdown').classList.add('hidden');
+      document.getElementById('global-search-input').value = label;
+      queryGlobalPoint(lat, lon, label);
+    }
+
+    // Close search dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      const dropdown = document.getElementById('search-results-dropdown');
+      const input = document.getElementById('global-search-input');
+      if (dropdown && !dropdown.contains(e.target) && e.target !== input) {
+        dropdown.classList.add('hidden');
+      }
+    });
+
+    function showToast(msg) {
+      const toast = document.getElementById('map-toast');
+      const msgEl = document.getElementById('map-toast-msg');
+      msgEl.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 4500);
+    }
+
+    async function queryGlobalPoint(lat, lng, customLabel) {
+      const loadingPill = document.getElementById('global-loading-pill');
+      loadingPill.classList.remove('hidden');
+      loadingPill.classList.add('flex');
+
+      const latDir = lat >= 0 ? 'N' : 'S';
+      const lngDir = lng >= 0 ? 'E' : 'W';
+      const coordText = `${Math.abs(lat).toFixed(2)}°${latDir}, ${Math.abs(lng).toFixed(2)}°${lngDir}`;
+      const displayName = customLabel || `Tọa độ vệ tinh (${coordText})`;
+
+      try {
+        // Call official NASA POWER Monthly Point API (2000–2025)
+        const apiUrl = `https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=T2M&community=RE&longitude=${lng}&latitude=${lat}&start=2000&end=2025&format=JSON`;
+        const response = await fetch(apiUrl);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        const t2mMonthly = data?.properties?.parameter?.T2M;
+        if (!t2mMonthly) {
+          throw new Error('Dữ liệu T2M không khả dụng tại điểm này.');
+        }
+
+        // Extract Annual Mean (YYYY13 is NASA POWER's ANN column)
+        const extractedYears = [];
+        const extractedValues = [];
+
+        YEARS.forEach(yr => {
+          const annKey = `${yr}13`;
+          let val = t2mMonthly[annKey];
+          // Fallback: compute mean from 12 months if YYYY13 is -999
+          if (val === undefined || val === -999) {
+            let sum = 0, count = 0;
+            for (let m = 1; m <= 12; m++) {
+              const mKey = `${yr}${String(m).padStart(2, '0')}`;
+              const mVal = t2mMonthly[mKey];
+              if (mVal !== undefined && mVal !== -999) {
+                sum += mVal;
+                count++;
+              }
+            }
+            val = count > 0 ? Number((sum / count).toFixed(2)) : -999;
+          }
+
+          if (val !== undefined && val !== -999 && !isNaN(val)) {
+            extractedYears.push(yr);
+            extractedValues.push(Number(val.toFixed(2)));
+          }
+        });
+
+        if (extractedValues.length < 10) {
+          throw new Error('Khu vực này thiếu quá nhiều dữ liệu quan trắc vệ tinh.');
+        }
+
+        const stats = computeStats(extractedYears, extractedValues);
+        const isWarm = stats.slope >= 0 && stats.isSignificant;
+        const markerColor = isWarm ? '#f97316' : '#a855f7';
+
+        customStation = {
+          id: 'global',
+          name: customLabel || `Điểm (${coordText})`,
+          fullName: customLabel ? `${customLabel} (${coordText})` : `Tọa độ (${coordText})`,
+          regionTag: `TRUY VẤN TOÀN CẦU · NASA POWER MERRA-2 (${extractedValues.length} NĂM)`,
+          lat,
+          lng,
+          color: markerColor,
+          years: extractedYears,
+          values: extractedValues,
+          stats
+        };
+
+        // Place or update global marker on map
+        if (globalMarker) map.removeLayer(globalMarker);
+        if (globalCircle) map.removeLayer(globalCircle);
+
+        const iconHtml = `
+          <div class="marker-wrapper">
+            <div class="${isWarm ? 'marker-ring-warm' : 'marker-ring-global'}"></div>
+            <div class="${isWarm ? 'marker-core-warm' : 'marker-core-global'}"></div>
+          </div>
+        `;
+
+        const customIcon = L.divIcon({
+          html: iconHtml,
+          className: '',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+          popupAnchor: [0, -15]
+        });
+
+        globalCircle = L.circle([lat, lng], {
+          radius: 45000,
+          color: markerColor,
+          weight: 1.5,
+          opacity: 0.7,
+          fillColor: markerColor,
+          fillOpacity: 0.14
+        }).addTo(map);
+
+        const signStr = stats.slope >= 0 ? '+' : '';
+        const sigText = stats.isSignificant
+          ? `<span class="text-emerald-400 font-semibold">Có ý nghĩa TK (p = ${stats.pValue.toFixed(3)})</span>`
+          : `<span class="text-purple-300 font-semibold">Chưa đủ ý nghĩa TK (p = ${stats.pValue.toFixed(3)})</span>`;
+
+        const popupHtml = `
+          <div class="p-1 min-w-[220px]">
+            <div class="border-b border-slate-700 pb-1.5 mb-2">
+              <strong class="text-xs font-bold text-white block">${displayName}</strong>
+              <span class="text-[10px] font-mono text-slate-400">${coordText} · NASA POWER</span>
+            </div>
+            <div class="space-y-1 text-xs">
+              <div class="flex justify-between">
+                <span class="text-slate-400">TB giai đoạn:</span>
+                <span class="font-mono font-bold text-white">${stats.mean.toFixed(2)} °C</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">SLOPE:</span>
+                <span class="font-mono font-bold" style="color:${markerColor}">${signStr}${stats.slope.toFixed(4)} °C/năm</span>
+              </div>
+              <div class="pt-1 border-t border-slate-800 text-[11px]">
+                ${sigText}
+              </div>
+            </div>
+          </div>
+        `;
+
+        globalMarker = L.marker([lat, lng], { icon: customIcon })
+          .addTo(map)
+          .bindPopup(popupHtml)
+          .openPopup();
+
+        map.flyTo([lat, lng], Math.max(map.getZoom(), 6), { duration: 1.1 });
+        selectMode('global', false);
+      } catch (err) {
+        showToast(`Không thể tải dữ liệu NASA POWER cho tọa độ (${coordText}): ${err.message}`);
+      } finally {
+        loadingPill.classList.add('hidden');
+        loadingPill.classList.remove('flex');
+      }
+    }
+
+    // =========================================================================
+    // 5. DASHBOARD MODE SELECTION & METRIC UPDATES
+    // =========================================================================
+    function selectMode(mode, shouldFly = true) {
+      currentMode = mode;
+
+      // Update Tab & Top Nav active styles
+      const tabs = ['hcm', 'hn', 'compare'];
+      tabs.forEach(m => {
+        const tab = document.getElementById(`tab-${m}`);
+        const navBtn = document.getElementById(`nav-btn-${m}`);
+
+        if (m === mode) {
+          if (m === 'hcm') {
+            tab.className = 'py-1.5 px-2 rounded-lg text-xs font-semibold transition-all bg-gradient-to-r from-orange-500/25 to-amber-500/20 text-orange-300 border border-orange-500/40 shadow-sm';
+            if (navBtn) navBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 bg-orange-500/20 text-orange-300 border border-orange-500/40';
+          } else if (m === 'hn') {
+            tab.className = 'py-1.5 px-2 rounded-lg text-xs font-semibold transition-all bg-gradient-to-r from-sky-500/25 to-cyan-500/20 text-sky-300 border border-sky-500/40 shadow-sm';
+            if (navBtn) navBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 bg-sky-500/20 text-sky-300 border border-sky-500/40';
+          } else {
+            tab.className = 'py-1.5 px-2 rounded-lg text-xs font-semibold transition-all bg-gradient-to-r from-indigo-500/25 to-purple-500/20 text-indigo-300 border border-indigo-500/40 shadow-sm';
+            if (navBtn) navBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
+          }
+        } else {
+          tab.className = 'py-1.5 px-2 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent';
+          if (navBtn) navBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent';
+        }
+      });
+
+      if (shouldFly && map) {
+        if (mode === 'hcm') {
+          map.flyTo([STATIONS.hcm.lat, STATIONS.hcm.lng], 7, { duration: 1.1 });
+          markers.hcm.openPopup();
+        } else if (mode === 'hn') {
+          map.flyTo([STATIONS.hn.lat, STATIONS.hn.lng], 7, { duration: 1.1 });
+          markers.hn.openPopup();
+        } else if (mode === 'compare') {
+          map.flyTo([16.0, 106.2], 5, { duration: 1.1 });
+          map.closePopup();
+        }
+      }
+
+      updateMetricsCards();
+      renderChart();
+      populateDataTable();
+      handleSliderChange(document.getElementById('year-slider').value);
+    }
+
+    function getActiveStationObj() {
+      if (currentMode === 'hcm') return { ...STATIONS.hcm, years: YEARS };
+      if (currentMode === 'hn') return { ...STATIONS.hn, years: YEARS };
+      if (currentMode === 'global' && customStation) return customStation;
+      return null;
+    }
+
+    function updateMetricsCards() {
+      const regionTag = document.getElementById('station-region-tag');
+      const title = document.getElementById('station-title');
+      const badge = document.getElementById('significance-badge');
+      const summary = document.getElementById('station-summary');
+
+      const mMean = document.getElementById('metric-mean');
+      const mMeanSub = document.getElementById('metric-mean-sub');
+      const mSlope = document.getElementById('metric-slope');
+      const mDecade = document.getElementById('metric-decade');
+      const mRange = document.getElementById('metric-range');
+      const mMinMaxYears = document.getElementById('metric-minmax-years');
+      const mPval = document.getElementById('metric-pvalue');
+      const mRsq = document.getElementById('metric-rsq');
+      const eqEl = document.getElementById('chart-equation');
+
+      const st = getActiveStationObj();
+
+      if (st) {
+        const s = st.stats;
+        const signStr = s.slope >= 0 ? '+' : '';
+        const accentText = st.id === 'hcm' ? 'text-orange-400' : (st.id === 'hn' ? 'text-sky-400' : 'text-purple-400');
+
+        regionTag.textContent = st.regionTag;
+        regionTag.className = `text-[10px] font-mono uppercase tracking-wider font-semibold block truncate ${accentText}`;
+        title.textContent = st.fullName;
+
+        if (s.isSignificant) {
+          badge.textContent = 'Có ý nghĩa TK (p < 0.05)';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shrink-0';
+          const dirText = s.slope >= 0 ? 'ấm lên' : 'lạnh đi';
+          summary.textContent = `Nhiệt độ trung bình năm có xu hướng ${dirText} rõ rệt với tốc độ ${signStr}${s.decadeSlope.toFixed(3)} °C/thập kỷ (p = ${s.pValue.toFixed(4)} < 0.05, đạt độ tin cậy 95%).`;
+        } else {
+          badge.textContent = 'Chưa đủ ý nghĩa TK';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/40 shrink-0';
+          summary.textContent = `Độ dốc đạt ${signStr}${s.slope.toFixed(4)} °C/năm nhưng biến động nhiệt độ giữa các năm lớn nên p = ${s.pValue.toFixed(4)} ≥ 0.05 (chưa đủ ý nghĩa thống kê ở mức 95%).`;
+        }
+
+        mMean.textContent = `${s.mean.toFixed(2)} °C`;
+        mMeanSub.textContent = `Sai số chuẩn SE = ±${s.stdErrorSlope.toFixed(4)}`;
+
+        mSlope.textContent = `${signStr}${s.slope.toFixed(4)} °C/năm`;
+        mSlope.className = `text-xl font-bold font-mono mt-1 ${accentText}`;
+        mDecade.textContent = `${signStr}${s.decadeSlope.toFixed(3)} °C / thập kỷ`;
+        mDecade.className = `text-[11px] font-mono mt-0.5 text-slate-300`;
+
+        mRange.textContent = `${s.amplitude.toFixed(2)} °C`;
+        mMinMaxYears.textContent = `${s.minVal.toFixed(2)}° (${s.minYear}) – ${s.maxVal.toFixed(2)}° (${s.maxYear})`;
+
+        mPval.textContent = `p = ${s.pValue.toFixed(4)}`;
+        mPval.className = `text-lg font-bold font-mono mt-1 ${s.isSignificant ? 'text-emerald-400' : 'text-sky-300'}`;
+        mRsq.textContent = `R² = ${s.rSquared.toFixed(4)} · t = ${s.tStat.toFixed(2)}`;
+
+        const intSign = s.intercept >= 0 ? '+' : '-';
+        eqEl.textContent = `ŷ = ${s.slope.toFixed(4)}x ${intSign} ${Math.abs(s.intercept).toFixed(2)}`;
+      } else {
+        // Compare Vietnam North vs South
+        const hcmS = STATIONS.hcm.stats;
+        const hnS = STATIONS.hn.stats;
+        const diffMean = hcmS.mean - hnS.mean;
+        const slopeRatio = hcmS.slope / hnS.slope;
+
+        regionTag.textContent = 'ĐỐI CHIẾU HAI MIỀN KHÍ HẬU VIỆT NAM (2000–2025)';
+        regionTag.className = 'text-[10px] font-mono uppercase tracking-wider font-semibold text-indigo-400 block truncate';
+        title.textContent = 'TP. Hồ Chí Minh vs. Hà Nội';
+
+        badge.textContent = `Tốc độ HCM gấp ${slopeRatio.toFixed(2)}x HN`;
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/40 shrink-0';
+        summary.textContent = `TP.HCM có nền nhiệt cao hơn Hà Nội trung bình +${diffMean.toFixed(2)} °C và tốc độ ấm lên nhanh gần gấp đôi (+0.294 °C so với +0.159 °C mỗi thập kỷ).`;
+
+        mMean.textContent = `+${diffMean.toFixed(2)} °C`;
+        mMeanSub.textContent = `HCM 27.45°C vs HN 23.31°C`;
+
+        mSlope.textContent = `+0.0294 vs +0.0159`;
+        mSlope.className = 'text-base font-bold font-mono text-indigo-300 mt-1.5';
+        mDecade.textContent = `°C/năm (HCM nhanh gấp ${slopeRatio.toFixed(2)} lần)`;
+        mDecade.className = 'text-[11px] font-mono text-slate-400 mt-0.5';
+
+        mRange.textContent = `1.82° vs 2.06°C`;
+        mMinMaxYears.textContent = `Hà Nội biến động liên năm mạnh hơn`;
+
+        mPval.textContent = `0.025 vs 0.192`;
+        mPval.className = 'text-base font-bold font-mono text-emerald-400 mt-1.5';
+        mRsq.textContent = `Chỉ TP.HCM đạt ý nghĩa TK 95%`;
+
+        eqEl.textContent = `HCM: +0.0294°/năm | HN: +0.0159°/năm`;
+      }
+    }
+
+    // =========================================================================
+    // 6. CHART.JS VISUALIZATION (2000–2025)
+    // =========================================================================
+    function renderChart() {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      const showTrend = document.getElementById('toggle-trendline').checked;
+      const showPoints = document.getElementById('toggle-points').checked;
+
+      if (trendChart) {
+        trendChart.destroy();
+      }
+
+      const datasets = [];
+      let chartLabels = YEARS;
+
+      if (currentMode === 'global' && customStation) {
+        chartLabels = customStation.years;
+        const st = customStation;
+        const signStr = st.stats.slope >= 0 ? '+' : '';
+        datasets.push({
+          label: `${st.name} Thực đo (°C)`,
+          data: st.values,
+          borderColor: st.color,
+          backgroundColor: 'rgba(168, 85, 247, 0.15)',
+          borderWidth: 2.2,
+          pointRadius: showPoints ? 3.5 : 0,
+          pointHoverRadius: 6,
+          pointBackgroundColor: st.color,
+          tension: 0.22,
+          fill: true
+        });
+
+        if (showTrend) {
+          datasets.push({
+            label: `Xu hướng (${signStr}${st.stats.slope.toFixed(4)}°/năm)`,
+            data: st.stats.trendline,
+            borderColor: '#e9d5ff',
+            borderWidth: 2,
+            borderDash: [6, 5],
+            pointRadius: 0,
+            tension: 0,
+            fill: false
+          });
+        }
+      } else {
+        if (currentMode === 'hcm' || currentMode === 'compare') {
+          const st = STATIONS.hcm;
+          datasets.push({
+            label: 'TP.HCM Thực đo (°C)',
+            data: st.values,
+            borderColor: '#f97316',
+            backgroundColor: 'rgba(249, 115, 22, 0.15)',
+            borderWidth: 2.2,
+            pointRadius: showPoints ? 3.5 : 0,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#f97316',
+            tension: 0.22,
+            fill: currentMode === 'hcm'
+          });
+
+          if (showTrend) {
+            datasets.push({
+              label: 'Xu hướng TP.HCM (+0.0294°/năm)',
+              data: st.stats.trendline,
+              borderColor: '#fdba74',
+              borderWidth: 2,
+              borderDash: [6, 5],
+              pointRadius: 0,
+              tension: 0,
+              fill: false
+            });
+          }
+        }
+
+        if (currentMode === 'hn' || currentMode === 'compare') {
+          const st = STATIONS.hn;
+          datasets.push({
+            label: 'Hà Nội Thực đo (°C)',
+            data: st.values,
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.15)',
+            borderWidth: 2.2,
+            pointRadius: showPoints ? 3.5 : 0,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#38bdf8',
+            tension: 0.22,
+            fill: currentMode === 'hn'
+          });
+
+          if (showTrend) {
+            datasets.push({
+              label: 'Xu hướng Hà Nội (+0.0159°/năm)',
+              data: st.stats.trendline,
+              borderColor: '#7dd3fc',
+              borderWidth: 2,
+              borderDash: [6, 5],
+              pointRadius: 0,
+              tension: 0,
+              fill: false
+            });
+          }
+        }
+      }
+
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: chartLabels,
+          datasets: datasets
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              labels: {
+                color: '#cbd5e1',
+                font: { family: 'Inter', size: 11 },
+                boxWidth: 14,
+                usePointStyle: true
+              }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.96)',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              borderColor: 'rgba(148, 163, 184, 0.3)',
+              borderWidth: 1,
+              padding: 10,
+              titleFont: { family: 'JetBrains Mono', size: 12 },
+              bodyFont: { family: 'JetBrains Mono', size: 11 },
+              callbacks: {
+                label: function(context) {
+                  return `${context.dataset.label}: ${Number(context.parsed.y).toFixed(2)} °C`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(51, 65, 85, 0.35)' },
+              ticks: {
+                color: '#94a3b8',
+                font: { family: 'JetBrains Mono', size: 10 },
+                maxTicksLimit: 9
+              }
+            },
+            y: {
+              grid: { color: 'rgba(51, 65, 85, 0.35)' },
+              ticks: {
+                color: '#94a3b8',
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: val => `${val.toFixed(1)}°`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. HISTORICAL YEAR INSPECTOR SLIDER (2000–2025 ONLY)
+    // =========================================================================
+    function handleSliderChange(yearStr) {
+      const year = parseInt(yearStr, 10);
+      const badge = document.getElementById('slider-year-badge');
+      const readout = document.getElementById('slider-readout');
+      badge.textContent = `Năm ${year}`;
+
+      const st = getActiveStationObj();
+      if (st) {
+        const idx = st.years.indexOf(year);
+        if (idx === -1) {
+          readout.innerHTML = `<div class="text-slate-400">Không có bản ghi cho năm ${year}.</div>`;
+          return;
+        }
+        const val = st.values[idx];
+        const trendVal = st.stats.trendline[idx];
+        const anomaly = (val - st.stats.mean).toFixed(2);
+        const deltaBase = (val - st.values[0]).toFixed(2);
+
+        readout.innerHTML = `
+          <div class="flex justify-between">
+            <span class="text-slate-400">Nhiệt độ thực đo (${year}):</span>
+            <span class="font-mono font-bold text-white">${val.toFixed(2)} °C <span class="text-slate-400 font-normal">(Xu hướng: ${trendVal.toFixed(2)}°C)</span></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Dị thường so với TB 26 năm (${st.stats.mean.toFixed(2)}°C):</span>
+            <span class="font-mono font-semibold ${anomaly >= 0 ? 'text-orange-400' : 'text-sky-400'}">${anomaly >= 0 ? '+' : ''}${anomaly} °C <span class="text-slate-500">(vs 2000: ${deltaBase >= 0 ? '+' : ''}${deltaBase}°)</span></span>
+          </div>
+        `;
+      } else {
+        const idx = YEARS.indexOf(year);
+        const hcmVal = STATIONS.hcm.values[idx];
+        const hnVal = STATIONS.hn.values[idx];
+        const diff = (hcmVal - hnVal).toFixed(2);
+        readout.innerHTML = `
+          <div class="flex justify-between">
+            <span class="text-slate-400">Thực đo năm ${year}:</span>
+            <span class="font-mono"><strong class="text-orange-400">HCM ${hcmVal.toFixed(2)}°C</strong> · <strong class="text-sky-400">HN ${hnVal.toFixed(2)}°C</strong></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Chênh lệch nhiệt độ Nam – Bắc:</span>
+            <span class="font-mono font-semibold text-indigo-300">+${diff} °C</span>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 8. DYNAMIC DATA TABLE & CSV EXPORT
+    // =========================================================================
+    function populateDataTable() {
+      const thead = document.getElementById('dataset-thead');
+      const tbody = document.getElementById('dataset-tbody');
+      const titleEl = document.getElementById('table-header-title');
+
+      if (currentMode === 'global' && customStation) {
+        const st = customStation;
+        titleEl.textContent = `Số liệu ${st.name} (2000–2025)`;
+        thead.innerHTML = `
+          <tr>
+            <th class="py-2 px-3 border-b border-slate-800">Năm</th>
+            <th class="py-2 px-3 border-b border-slate-800 text-purple-300">T2M (°C)</th>
+            <th class="py-2 px-3 border-b border-slate-800 text-slate-300">Xu hướng</th>
+            <th class="py-2 px-3 border-b border-slate-800 text-slate-400">Dị thường</th>
+          </tr>
+        `;
+        tbody.innerHTML = st.years.map((yr, idx) => {
+          const val = st.values[idx];
+          const tr = st.stats.trendline[idx];
+          const anom = (val - st.stats.mean).toFixed(2);
+          return `
+            <tr class="hover:bg-slate-800/60 transition-colors">
+              <td class="py-1.5 px-3 font-semibold text-slate-300">${yr}</td>
+              <td class="py-1.5 px-3 text-purple-300">${val.toFixed(2)}</td>
+              <td class="py-1.5 px-3 text-slate-300">${tr.toFixed(2)}</td>
+              <td class="py-1.5 px-3 ${anom >= 0 ? 'text-orange-400' : 'text-sky-400'}">${anom >= 0 ? '+' : ''}${anom}</td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        titleEl.textContent = 'Bảng số liệu Việt Nam (2000–2025)';
+        thead.innerHTML = `
+          <tr>
+            <th class="py-2 px-3 border-b border-slate-800">Năm</th>
+            <th class="py-2 px-3 border-b border-slate-800 text-sky-400">Hà Nội (°C)</th>
+            <th class="py-2 px-3 border-b border-slate-800 text-orange-400">TP.HCM (°C)</th>
+            <th class="py-2 px-3 border-b border-slate-800 text-slate-300">Chênh lệch</th>
+          </tr>
+        `;
+        tbody.innerHTML = YEARS.map((yr, idx) => {
+          const hn = STATIONS.hn.values[idx];
+          const hcm = STATIONS.hcm.values[idx];
+          const diff = (hcm - hn).toFixed(2);
+          return `
+            <tr class="hover:bg-slate-800/60 transition-colors">
+              <td class="py-1.5 px-3 font-semibold text-slate-300">${yr}</td>
+              <td class="py-1.5 px-3 text-sky-300">${hn.toFixed(2)}</td>
+              <td class="py-1.5 px-3 text-orange-300">${hcm.toFixed(2)}</td>
+              <td class="py-1.5 px-3 text-slate-400">+${diff}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function exportCurrentCSV() {
+      let csvContent = '';
+      let fileName = 'NASA_POWER_T2M_HaNoi_TPHCM_2000_2025.csv';
+
+      if (currentMode === 'global' && customStation) {
+        const st = customStation;
+        const headers = ['Year', 'Location', 'Latitude', 'Longitude', 'T2M_ANN_C', 'Trendline_C'];
+        const rows = st.years.map((yr, idx) => [
+          yr,
+          `"${st.name}"`,
+          st.lat,
+          st.lng,
+          st.values[idx].toFixed(2),
+          st.stats.trendline[idx].toFixed(3)
+        ].join(','));
+        csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        fileName = `NASA_POWER_T2M_${st.lat}_${st.lng}_2000_2025.csv`;
+      } else {
+        const headers = ['Year', 'HaNoi_T2M_ANN_C', 'TPHCM_T2M_ANN_C', 'ChenhLech_HCM_HN_C'];
+        const rows = YEARS.map((yr, idx) => [
+          yr,
+          STATIONS.hn.values[idx].toFixed(2),
+          STATIONS.hcm.values[idx].toFixed(2),
+          (STATIONS.hcm.values[idx] - STATIONS.hn.values[idx]).toFixed(2)
+        ].join(','));
+        csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      }
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 9. MODAL & SIDEBAR TOGGLES
+    // =========================================================================
+    function toggleModal(show) {
+      const modal = document.getElementById('info-modal');
+      if (show) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('analytics-sidebar');
+      sidebarOpen = !sidebarOpen;
+      if (sidebarOpen) {
+        sidebar.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('hidden');
+      }
+      setTimeout(() => {
+        if (map) map.invalidateSize();
+      }, 310);
+    }
+
+    function toggleDataTable() {
+      const wrapper = document.getElementById('data-table-wrapper');
+      const chevron = document.getElementById('table-chevron');
+      tableOpen = !tableOpen;
+      if (tableOpen) {
+        wrapper.classList.remove('hidden');
+        chevron.style.transform = 'rotate(0deg)';
+      } else {
+        wrapper.classList.add('hidden');
+        chevron.style.transform = 'rotate(-90deg)';
+      }
+    }
+
+    window.onload = function () {
+      initMap();
+      selectMode('hcm', false);
+    };
+  </script>
+</body>
+</html>
