@@ -74,4 +74,681 @@
     .search-box button, .layer-btn, .preset-btn, .export-btn {
       background: var(--card);
       color: var(--text);
-      border: 1px solid var
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.15s;
+      white-space: nowrap;
+    }
+    .search-box button:hover, .layer-btn:hover, .preset-btn:hover, .export-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .layer-btn.active, .preset-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    #searchResults {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      margin-top: 4px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      display: none;
+      z-index: 2000;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .search-item {
+      padding: 9px 12px;
+      font-size: 12.5px;
+      border-bottom: 1px solid rgba(51,65,85,0.5);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .search-item:hover { background: var(--card); }
+    .search-item span.coords { color: var(--accent); font-family: monospace; font-size: 11.5px; }
+
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 430px;
+      overflow: hidden;
+    }
+    @media (max-width: 960px) {
+      .main { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; }
+    }
+    #mapWrap { position: relative; width: 100%; height: 100%; }
+    #map { width: 100%; height: 100%; background: #0f172a; }
+    .map-hint {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      z-index: 900;
+      backdrop-filter: blur(4px);
+    }
+    .sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .loc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .loc-title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .loc-sub { font-size: 12px; color: var(--muted); font-family: monospace; }
+    .sig-badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .sig-yes { background: rgba(249, 115, 22, 0.2); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.4); }
+    .sig-no { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .summary-text { font-size: 12.5px; color: #cbd5e1; line-height: 1.5; margin-top: 6px; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .metric {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+    .metric-label { font-size: 10.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.4px; }
+    .metric-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .metric-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .chart-wrap { position: relative; height: 215px; width: 100%; margin-top: 8px; }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .loading-overlay {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--accent);
+      padding: 8px 12px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1>EARTH SYSTEM TREND DETECTIVE <span class="badge">NASA SPACE APPS D06</span></h1>
+        <div style="font-size:11px;color:var(--muted);">NASA POWER (MERRA-2) &bull; Nhiệt độ 2m (T2M) &bull; Chuỗi 2000–2025</div>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Tìm thành phố, quần đảo Hoàng Sa, Trường Sa, Tokyo..." />
+      <button id="searchBtn">Tìm</button>
+      <div id="searchResults"></div>
+    </div>
+
+    <div style="display:flex;gap:6px;">
+      <button class="layer-btn active" data-layer="sat">Vệ tinh Esri</button>
+      <button class="layer-btn" data-layer="osm">Bản đồ chuẩn</button>
+      <button class="layer-btn" data-layer="topo">Địa hình</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div id="mapWrap">
+      <div id="map"></div>
+      <div class="map-hint">Bấm vào bất kỳ vị trí nào trên bản đồ thế giới để truy xuất chuỗi dữ liệu NASA POWER (2000–2025)</div>
+    </div>
+
+    <div class="sidebar">
+      <div class="presets" id="presetBar">
+        <button class="preset-btn active" data-lat="10.86" data-lon="106.70" data-name="TP. Hồ Chí Minh, Việt Nam">TP. Hồ Chí Minh</button>
+        <button class="preset-btn" data-lat="21.02" data-lon="105.82" data-name="Hà Nội, Việt Nam">Hà Nội</button>
+        <button class="preset-btn" data-lat="16.50" data-lon="112.00" data-name="Quần đảo Hoàng Sa, TP. Đà Nẵng, Việt Nam">QĐ. Hoàng Sa</button>
+        <button class="preset-btn" data-lat="10.00" data-lon="114.00" data-name="Quần đảo Trường Sa, Tỉnh Khánh Hòa, Việt Nam">QĐ. Trường Sa</button>
+        <button class="preset-btn" data-lat="35.68" data-lon="139.76" data-name="Tokyo, Nhật Bản">Tokyo</button>
+        <button class="preset-btn" data-lat="78.22" data-lon="15.65" data-name="Longyearbyen, Svalbard (Bắc Cực)">Bắc Cực</button>
+        <button class="preset-btn" data-lat="-3.47" data-lon="-62.21" data-name="Rừng Amazon, Brazil">Amazon</button>
+      </div>
+
+      <div class="loading-overlay" id="loadingBox">Đang tải dữ liệu vệ tinh NASA POWER (2000–2025)...</div>
+
+      <div class="card">
+        <div class="loc-header">
+          <div>
+            <div class="loc-title" id="locName">TP. Hồ Chí Minh, Việt Nam</div>
+            <div class="loc-sub" id="locCoords">10.86°N, 106.70°E &bull; Lưới MERRA-2 0.5°×0.625°</div>
+          </div>
+          <span class="sig-badge sig-yes" id="sigBadge">Có ý nghĩa thống kê 95%</span>
+        </div>
+        <p class="summary-text" id="summaryText">Đang khởi tạo phân tích hồi quy tuyến tính OLS...</p>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">Nhiệt độ TB 26 năm</div>
+          <div class="metric-val" id="meanVal">-- °C</div>
+          <div class="metric-sub" id="seVal">Sai số chuẩn SE = --</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Độ dốc xu hướng (SLOPE)</div>
+          <div class="metric-val" id="slopeVal" style="color:var(--warm);">-- °C/năm</div>
+          <div class="metric-sub" id="decadeVal">-- °C / thập kỷ</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Biên độ Min – Max</div>
+          <div class="metric-val" id="rangeVal">-- °C</div>
+          <div class="metric-sub" id="minMaxSub">--</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Kiểm định OLS (p & R²)</div>
+          <div class="metric-val" id="pVal" style="color:var(--green);">p = --</div>
+          <div class="metric-sub" id="r2Val">R² = --</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:12px;font-weight:700;">BIỂU ĐỒ CHUỖI THỜI GIAN & HỒI QUY (2000–2025)</div>
+          <button class="export-btn" id="exportCsvBtn">Tải CSV</button>
+        </div>
+        <div style="font-size:11.5px;color:var(--accent);font-family:monospace;margin-top:3px;" id="eqText">ŷ = --</div>
+        <div class="chart-wrap">
+          <canvas id="trendChart"></canvas>
+        </div>
+        <div class="slider-row">
+          <span>Tra cứu năm: <strong id="yearLabel" style="color:var(--accent);">2025</strong></span>
+          <input type="range" id="yearSlider" min="2000" max="2025" value="2025" />
+          <strong id="yearTempLabel">-- °C</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Dữ liệu chuẩn MERRA-2 (2000-2025) lưu sẵn cho 2 trạm Việt Nam để hiển thị tức thì
+    const LOCAL_DATASETS = {
+      "10.86,106.70": {
+        name: "TP. Hồ Chí Minh, Việt Nam",
+        years: [2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],
+        temps: [26.57,26.84,27.57,27.38,27.45,27.51,27.20,27.25,26.87,26.86,27.87,26.69,26.94,27.65,28.00,28.39,28.27,27.56,27.68,27.69,28.03,26.91,27.02,27.72,28.28,27.51]
+      },
+      "21.02,105.82": {
+        name: "Hà Nội, Việt Nam",
+        years: [2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],
+        temps: [23.05,23.21,23.27,23.67,23.08,23.16,23.51,23.38,22.63,23.57,23.60,22.07,23.11,23.09,23.12,23.69,23.52,23.43,23.32,24.06,23.53,23.38,22.95,23.90,24.13,23.21]
+      }
+    };
+
+    // Bộ lọc chuẩn hóa địa danh chủ quyền Việt Nam (Hoàng Sa - Trường Sa)
+    function normalizeVietnamSovereignty(rawName, lat, lon) {
+      const lower = (rawName || "").toLowerCase();
+      const isHoangSa = lower.includes("hoàng sa") || lower.includes("hoang sa") || lower.includes("paracel") ||
+                        (lat >= 15.5 && lat <= 17.5 && lon >= 111.0 && lon <= 113.0);
+      if (isHoangSa) {
+        return "Quần đảo Hoàng Sa, Thành phố Đà Nẵng, Việt Nam";
+      }
+      const isTruongSa = lower.includes("trường sa") || lower.includes("truong sa") || lower.includes("spratly") ||
+                         (lat >= 6.5 && lat <= 12.0 && lon >= 111.5 && lon <= 117.5);
+      if (isTruongSa) {
+        return "Quần đảo Trường Sa, Tỉnh Khánh Hòa, Việt Nam";
+      }
+      // Loại bỏ các nhãn sai lệch nếu xuất hiện trong chuỗi Biển Đông
+      return rawName
+        .replace(/Hải Nam,\s*\d*,\s*Trung Quốc/gi, "Việt Nam")
+        .replace(/Hainan,\s*China/gi, "Vietnam")
+        .replace(/Sansha/gi, "Việt Nam");
+    }
+
+    // Khởi tạo bản đồ Leaflet với các lớp nền miễn phí 100% (không bao giờ lỗi API KEY)
+    const layers = {
+      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; NASA POWER MERRA-2',
+        maxZoom: 18
+      }),
+      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors &mdash; NASA POWER',
+        maxZoom: 18
+      }),
+      topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenTopoMap (CC-BY-SA) &mdash; NASA POWER',
+        maxZoom: 17
+      })
+    };
+
+    const map = L.map('map', {
+      center: [16.0, 108.5],
+      zoom: 5,
+      layers: [layers.sat]
+    });
+
+    // Chuyển đổi lớp bản đồ
+    document.querySelectorAll('.layer-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        Object.values(layers).forEach(l => map.removeLayer(l));
+        map.addLayer(layers[btn.dataset.layer]);
+      });
+    });
+
+    // Đánh dấu sẵn các điểm chủ quyền & trạm đối chiếu Việt Nam trên bản đồ
+    const fixedMarkers = [
+      { lat: 21.02, lon: 105.82, label: "Hà Nội, Việt Nam", color: "#38bdf8" },
+      { lat: 10.86, lon: 106.70, label: "TP. Hồ Chí Minh, Việt Nam", color: "#f97316" },
+      { lat: 16.50, lon: 112.00, label: "Quần đảo Hoàng Sa (TP. Đà Nẵng, Việt Nam)", color: "#ef4444" },
+      { lat: 10.00, lon: 114.00, label: "Quần đảo Trường Sa (Tỉnh Khánh Hòa, Việt Nam)", color: "#ef4444" }
+    ];
+
+    fixedMarkers.forEach(pt => {
+      L.circleMarker([pt.lat, pt.lon], {
+        radius: 6,
+        fillColor: pt.color,
+        color: "#ffffff",
+        weight: 2,
+        opacity: 1,
+        fillOpacity: 0.9
+      }).addTo(map).bindTooltip(pt.label, { permanent: false, direction: "top" })
+        .on('click', () => loadLocation(pt.lat, pt.lon, pt.label));
+    });
+
+    let activeMarker = L.marker([10.86, 106.70]).addTo(map);
+    let currentSeries = { name: "", lat: 10.86, lon: 106.70, years: [], temps: [] };
+    let chartInstance = null;
+
+    // Tính toán hồi quy tuyến tính OLS & kiểm định t-test hai phía (alpha = 0.05)
+    function computeOLS(years, temps) {
+      const n = years.length;
+      const meanX = years.reduce((a, b) => a + b, 0) / n;
+      const meanY = temps.reduce((a, b) => a + b, 0) / n;
+
+      let sxx = 0, sxy = 0, syy = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = years[i] - meanX;
+        const dy = temps[i] - meanY;
+        sxx += dx * dx;
+        sxy += dx * dy;
+        syy += dy * dy;
+      }
+
+      const slope = sxy / sxx;
+      const intercept = meanY - slope * meanX;
+      let sse = 0;
+      for (let i = 0; i < n; i++) {
+        const pred = intercept + slope * years[i];
+        sse += Math.pow(temps[i] - pred, 2);
+      }
+
+      const mse = sse / (n - 2);
+      const seSlope = Math.sqrt(mse / sxx);
+      const seMean = Math.sqrt((syy / (n - 1)) / n);
+      const r2 = syy > 0 ? Math.pow(sxy, 2) / (sxx * syy) : 0;
+      const tStat = Math.abs(slope / seSlope);
+      const pValue = approxTwoTailedP(tStat, n - 2);
+
+      return { meanY, seMean, slope, intercept, seSlope, r2, pValue };
+    }
+
+    // Xấp xỉ phân phối Student-t hai phía chính xác cho df = 24
+    function approxTwoTailedP(t, df) {
+      const x = df / (df + t * t);
+      return incompleteBeta(df / 2, 0.5, x);
+    }
+
+    function incompleteBeta(a, b, x) {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      const lnBeta = logGamma(a) + logGamma(b) - logGamma(a + b);
+      const front = Math.exp(Math.log(x) * a + Math.log(1 - x) * b - lnBeta) / a;
+      let f = 1, c = 1, d = 0;
+      for (let i = 0; i <= 200; i++) {
+        let m = Math.floor(i / 2);
+        let num;
+        if (i === 0) num = 1;
+        else if (i % 2 === 0) num = (m * (b - m) * x) / ((a + 2 * m - 1) * (a + 2 * m));
+        else num = -((a + m) * (a + b + m) * x) / ((a + 2 * m) * (a + 2 * m + 1));
+        d = 1 + num * d;
+        if (Math.abs(d) < 1e-30) d = 1e-30;
+        d = 1 / d;
+        c = 1 + num / c;
+        if (Math.abs(c) < 1e-30) c = 1e-30;
+        const delta = c * d;
+        f *= delta;
+        if (Math.abs(delta - 1) < 1e-10) break;
+      }
+      return Math.min(1, Math.max(0, front * (f - 1)));
+    }
+
+    function logGamma(z) {
+      const c = [76.18009172947146, -86.50532032941677, 24.01409824083091,
+                 -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+      let x = z, y = z, tmp = x + 5.5;
+      tmp -= (x + 0.5) * Math.log(tmp);
+      let ser = 1.000000000190015;
+      for (let j = 0; j < 6; j++) ser += c[j] / ++y;
+      return -tmp + Math.log(2.5066282746310005 * ser / x);
+    }
+
+    // Gọi trực tiếp NASA POWER API (2000–2025) cho mọi tọa độ toàn cầu
+    async function loadLocation(lat, lon, customName) {
+      const cleanName = normalizeVietnamSovereignty(customName || `Tọa độ (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`, lat, lon);
+      const loadingBox = document.getElementById('loadingBox');
+      loadingBox.style.display = 'flex';
+
+      activeMarker.setLatLng([lat, lon]);
+      map.panTo([lat, lon]);
+
+      const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+      if (LOCAL_DATASETS[key]) {
+        const ds = LOCAL_DATASETS[key];
+        renderDashboard(cleanName, lat, lon, ds.years, ds.temps);
+        loadingBox.style.display = 'none';
+        return;
+      }
+
+      try {
+        const url = `https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=T2M&community=RE&longitude=${lon.toFixed(4)}&latitude=${lat.toFixed(4)}&start=2000&end=2025&format=JSON`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Lỗi kết nối NASA POWER API");
+        const json = await res.json();
+        const t2m = json.properties.parameter.T2M;
+
+        const years = [];
+        const temps = [];
+        for (let y = 2000; y <= 2025; y++) {
+          const annKey = `${y}13`;
+          if (t2m[annKey] !== undefined && t2m[annKey] > -900) {
+            years.push(y);
+            temps.push(Number(t2m[annKey].toFixed(2)));
+          } else {
+            let sum = 0, cnt = 0;
+            for (let m = 1; m <= 12; m++) {
+              const mk = `${y}${String(m).padStart(2, '0')}`;
+              if (t2m[mk] !== undefined && t2m[mk] > -900) { sum += t2m[mk]; cnt++; }
+            }
+            if (cnt > 0) {
+              years.push(y);
+              temps.push(Number((sum / cnt).toFixed(2)));
+            }
+          }
+        }
+        renderDashboard(cleanName, lat, lon, years, temps);
+      } catch (err) {
+        document.getElementById('summaryText').textContent =
+          "Không thể tải dữ liệu từ máy chủ NASA POWER lúc này (vui lòng thử lại sau vài giây hoặc chọn điểm khác).";
+      } finally {
+        loadingBox.style.display = 'none';
+      }
+    }
+
+    function renderDashboard(name, lat, lon, years, temps) {
+      currentSeries = { name, lat, lon, years, temps };
+      const stats = computeOLS(years, temps);
+
+      const latStr = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}`;
+      const lonStr = `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
+      document.getElementById('locName').textContent = name;
+      document.getElementById('locCoords').textContent = `${latStr}, ${lonStr} • Lưới MERRA-2 0.5°×0.625°`;
+
+      const isSig = stats.pValue < 0.05;
+      const sigBadge = document.getElementById('sigBadge');
+      sigBadge.textContent = isSig ? "Có ý nghĩa thống kê 95%" : "Chưa đủ ý nghĩa (p ≥ 0.05)";
+      sigBadge.className = `sig-badge ${isSig ? 'sig-yes' : 'sig-no'}`;
+
+      const decadeRate = (stats.slope * 10).toFixed(3);
+      const sign = stats.slope >= 0 ? "+" : "";
+      document.getElementById('summaryText').textContent = isSig
+        ? `Nhiệt độ trung bình năm biến đổi rõ rệt qua ${years.length} năm với tốc độ ${sign}${decadeRate} °C/thập kỷ (p = ${stats.pValue.toFixed(4)} < 0.05), xác nhận xu hướng khí hậu có ý nghĩa thống kê.`
+        : `Tốc độ biến đổi đạt ${sign}${decadeRate} °C/thập kỷ nhưng dao động liên năm lớn (p = ${stats.pValue.toFixed(4)} ≥ 0.05), chưa đủ cơ sở kết luận xu hướng tuyến tính ở độ tin cậy 95%.`;
+
+      document.getElementById('meanVal').textContent = `${stats.meanY.toFixed(2)} °C`;
+      document.getElementById('seVal').textContent = `Sai số chuẩn SE = ±${stats.seMean.toFixed(4)}`;
+
+      const slopeEl = document.getElementById('slopeVal');
+      slopeEl.textContent = `${sign}${stats.slope.toFixed(4)} °C/năm`;
+      slopeEl.style.color = stats.slope >= 0 ? "var(--warm)" : "var(--cool)";
+      document.getElementById('decadeVal').textContent = `${sign}${decadeRate} °C / thập kỷ`;
+
+      let minT = temps[0], maxT = temps[0], minY = years[0], maxY = years[0];
+      temps.forEach((t, idx) => {
+        if (t < minT) { minT = t; minY = years[idx]; }
+        if (t > maxT) { maxT = t; maxY = years[idx]; }
+      });
+      document.getElementById('rangeVal').textContent = `${(maxT - minT).toFixed(2)} °C`;
+      document.getElementById('minMaxSub').textContent = `${minT.toFixed(2)}° (${minY}) – ${maxT.toFixed(2)}° (${maxY})`;
+
+      const pEl = document.getElementById('pVal');
+      pEl.textContent = `p = ${stats.pValue.toFixed(4)}`;
+      pEl.style.color = isSig ? "var(--green)" : "var(--accent)";
+      document.getElementById('r2Val').textContent = `R² = ${stats.r2.toFixed(4)} (${(stats.r2 * 100).toFixed(1)}%)`;
+
+      const intSign = stats.intercept >= 0 ? "+" : "-";
+      document.getElementById('eqText').textContent =
+        `ŷ = ${stats.slope.toFixed(4)}x ${intSign} ${Math.abs(stats.intercept).toFixed(2)}`;
+
+      // Thanh trượt tra cứu từng năm
+      const slider = document.getElementById('yearSlider');
+      slider.min = years[0];
+      slider.max = years[years.length - 1];
+      slider.value = years[years.length - 1];
+      updateSliderDisplay(Number(slider.value));
+
+      // Vẽ biểu đồ Chart.js
+      const trendLine = years.map(y => Number((stats.intercept + stats.slope * y).toFixed(3)));
+      if (chartInstance) chartInstance.destroy();
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: years,
+          datasets: [
+            {
+              label: 'Nhiệt độ TB năm (°C)',
+              data: temps,
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.15)',
+              borderWidth: 2,
+              pointRadius: 3,
+              tension: 0.2
+            },
+            {
+              label: 'Đường xu hướng OLS',
+              data: trendLine,
+              borderColor: '#f97316',
+              borderWidth: 2,
+              borderDash: [5, 4],
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.4)' } },
+            y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51,65,85,0.4)' } }
+          }
+        }
+      });
+    }
+
+    function updateSliderDisplay(year) {
+      const idx = currentSeries.years.indexOf(year);
+      document.getElementById('yearLabel').textContent = year;
+      document.getElementById('yearTempLabel').textContent =
+        idx !== -1 ? `${currentSeries.temps[idx].toFixed(2)} °C` : "-- °C";
+    }
+
+    document.getElementById('yearSlider').addEventListener('input', e => {
+      updateSliderDisplay(Number(e.target.value));
+    });
+
+    // Click lên bất kỳ vị trí nào trên bản đồ
+    map.on('click', async e => {
+      const { lat, lng } = e.latlng;
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      let label = normalizeVietnamSovereignty("", lat, lng);
+      if (!label) {
+        label = `Vị trí tùy chọn (${lat.toFixed(2)}°, ${lng.toFixed(2)}°)`;
+        try {
+          const rev = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=8&accept-language=vi`);
+          if (rev.ok) {
+            const d = await rev.json();
+            if (d.display_name) label = normalizeVietnamSovereignty(d.display_name, lat, lng);
+          }
+        } catch (_) {}
+      }
+      loadLocation(lat, lon = lng, label);
+    });
+
+    // Các nút địa điểm mẫu
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadLocation(parseFloat(btn.dataset.lat), parseFloat(btn.dataset.lon), btn.dataset.name);
+      });
+    });
+
+    // Tìm kiếm toàn cầu qua Nominatim + lọc chuẩn hóa Việt Nam
+    async function runSearch() {
+      const q = document.getElementById('searchInput').value.trim();
+      const box = document.getElementById('searchResults');
+      if (!q) return;
+
+      // Ưu tiên khớp nhanh Hoàng Sa / Trường Sa bằng tiếng Việt
+      const qLower = q.toLowerCase();
+      if (qLower.includes("hoàng sa") || qLower.includes("hoang sa")) {
+        box.innerHTML = `<div class="search-item" data-lat="16.50" data-lon="112.00" data-name="Quần đảo Hoàng Sa, Thành phố Đà Nẵng, Việt Nam">
+          <span>Quần đảo Hoàng Sa, Thành phố Đà Nẵng, Việt Nam</span>
+          <span class="coords">16.50°, 112.00°</span>
+        </div>`;
+        box.style.display = 'block';
+        bindSearchItems();
+        return;
+      }
+      if (qLower.includes("trường sa") || qLower.includes("truong sa")) {
+        box.innerHTML = `<div class="search-item" data-lat="10.00" data-lon="114.00" data-name="Quần đảo Trường Sa, Tỉnh Khánh Hòa, Việt Nam">
+          <span>Quần đảo Trường Sa, Tỉnh Khánh Hòa, Việt Nam</span>
+          <span class="coords">10.00°, 114.00°</span>
+        </div>`;
+        box.style.display = 'block';
+        bindSearchItems();
+        return;
+      }
+
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=vi&q=${encodeURIComponent(q)}`);
+        const items = await res.json();
+        if (!items.length) {
+          box.innerHTML = `<div class="search-item"><span>Không tìm thấy địa điểm phù hợp</span></div>`;
+        } else {
+          box.innerHTML = items.map(it => {
+            const lat = parseFloat(it.lat);
+            const lon = parseFloat(it.lon);
+            const safeName = normalizeVietnamSovereignty(it.display_name, lat, lon);
+            return `<div class="search-item" data-lat="${lat}" data-lon="${lon}" data-name="${safeName.replace(/"/g, '&quot;')}">
+              <span>${safeName}</span>
+              <span class="coords">${lat.toFixed(2)}°, ${lon.toFixed(2)}°</span>
+            </div>`;
+          }).join('');
+        }
+        box.style.display = 'block';
+        bindSearchItems();
+      } catch (e) {
+        box.innerHTML = `<div class="search-item"><span>Lỗi tra cứu địa danh, hãy bấm trực tiếp lên bản đồ</span></div>`;
+        box.style.display = 'block';
+      }
+    }
+
+    function bindSearchItems() {
+      document.querySelectorAll('#searchResults .search-item[data-lat]').forEach(el => {
+        el.addEventListener('click', () => {
+          document.getElementById('searchResults').style.display = 'none';
+          document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+          loadLocation(parseFloat(el.dataset.lat), parseFloat(el.dataset.lon), el.dataset.name);
+        });
+      });
+    }
+
+    document.getElementById('searchBtn').addEventListener('click', runSearch);
+    document.getElementById('searchInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') runSearch();
+    });
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.search-box')) {
+        document.getElementById('searchResults').style.display = 'none';
+      }
+    });
+
+    // Xuất dữ liệu CSV (2000–2025)
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      if (!currentSeries.years.length) return;
+      let csv = "\uFEFFDia_diem,Vi_do,Kinh_do,Nam,Nhiet_do_T2M_C\n";
+      currentSeries.years.forEach((y, i) => {
+        csv += `"${currentSeries.name}",${currentSeries.lat},${currentSeries.lon},${y},${currentSeries.temps[i]}\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `NASA_POWER_T2M_2000_2025.csv`;
+      a.click();
+    });
+
+    // Khởi chạy mặc định TP. Hồ Chí Minh
+    loadLocation(10.86, 106.70, "TP. Hồ Chí Minh, Việt Nam");
+  </script>
+</body>
+</html>
